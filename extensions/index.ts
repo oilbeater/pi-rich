@@ -4,7 +4,6 @@
  * - Replaces Pi's built-in startup header with a 24K gold "RICH" banner.
  * - Registers `/rich [seconds]` to trigger a dense 24K falling-gold rain animation overlay
  *   (gold bars, spinning coins, gems, sparkle trails, impact splashes & accumulating gold pile).
- * - Registers `/builtin-header` to restore Pi's built-in header.
  */
 
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
@@ -854,14 +853,6 @@ export default function (pi: ExtensionAPI) {
 					},
 				},
 			);
-		},
-	});
-
-	pi.registerCommand("builtin-header", {
-		description: "Restore Pi's built-in header",
-		handler: async (_args, ctx) => {
-			ctx.ui.setHeader(undefined);
-			ctx.ui.notify("Built-in header restored", "info");
 		},
 	});
 }
