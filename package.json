@@ -1,0 +1,29 @@
+{
+  "name": "pi-rich",
+  "version": "0.1.0",
+  "description": "24K gold RICH startup logo and falling-gold rain animation (/rich) for Pi",
+  "type": "module",
+  "license": "MIT",
+  "keywords": [
+    "pi-package",
+    "pi",
+    "extension",
+    "gold",
+    "animation",
+    "tui"
+  ],
+  "files": [
+    "extensions",
+    "README.md",
+    "CHANGELOG.md"
+  ],
+  "pi": {
+    "extensions": [
+      "./extensions/index.ts"
+    ]
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*",
+    "@earendil-works/pi-tui": "*"
+  }
+}
