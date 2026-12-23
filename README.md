@@ -1,4 +1,4 @@
-# pi-rich
+# RICH: Recursive Improvement Capability Harness
 
 ![pi-rich demo](docs/demo.gif)
 
