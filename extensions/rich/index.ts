@@ -576,7 +576,7 @@ class GoldRainOverlay {
 			fgBg(PURE_GOLD, VAULT_BG, "♛ 24K GOLD RAIN", true) +
 			fgBg(DEEP_GOLD, VAULT_BG, " · ") +
 			fgBg(PLATINUM_GLEAM, VAULT_BG, wealthStr, true);
-		const right = fgBg(BRIGHT_GOLD, VAULT_BG, "Esc", true) + fgBg(DEEP_GOLD, VAULT_BG, " 退出 ");
+		const right = fgBg(BRIGHT_GOLD, VAULT_BG, "Esc", true) + fgBg(DEEP_GOLD, VAULT_BG, " exit ");
 		const gap = this.stageW - visibleWidth(left) - visibleWidth(right);
 
 		if (gap >= 1) {
@@ -586,7 +586,7 @@ class GoldRainOverlay {
 		const compact =
 			fgBg(PURE_GOLD, VAULT_BG, " ♛ ", true) +
 			fgBg(PLATINUM_GLEAM, VAULT_BG, wealthStr, true) +
-			fgBg(DEEP_GOLD, VAULT_BG, " · Esc 退出");
+			fgBg(DEEP_GOLD, VAULT_BG, " · Esc exit");
 		const pad = Math.max(0, this.stageW - visibleWidth(compact));
 		return `${side}${truncateToWidth(compact, this.stageW)}${fgBg(DARK_BRONZE, VAULT_BG, " ".repeat(pad))}${side}`;
 	}
@@ -647,7 +647,7 @@ export default function (pi: ExtensionAPI) {
 		description: "Trigger a 24K falling-gold rain animation (optional: /rich <seconds>)",
 		handler: async (args, ctx) => {
 			if (ctx.mode !== "tui") {
-				ctx.ui.notify("♛ /rich 掉金子动画需要在终端 TUI 模式下运行", "warning");
+				ctx.ui.notify("♛ /rich gold-rain animation requires terminal TUI mode", "warning");
 				return;
 			}
 

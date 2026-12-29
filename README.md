@@ -1,68 +1,55 @@
 # pi-rich
 
-**RICH — Recursive Improvement Capability Harness** for Pi.
+**RICH — Recursive Improvement Capability Harness** for Pi.  
+*Spend less where you can, spend double where it counts, and rain 24K gold when the code won't compile.*
 
-A multi-extension Pi package bundling:
+A multi-extension Pi package built around the art of being **RICH**:
+- **Save money** — inject native Grok & Gemini search tools and suppress local `web_search` so you stop paying extra for third-party search APIs.
+- **Spend 2x faster** — flip Grok into `priority` tier to pay double for lower latency, complete with a VIP badge in your footer.
+- **Watch the balance** — check xAI subscription usage before `2x` drains your quota.
+- **Feel rich** — replace Pi's banner with 24K gold and trigger a falling-gold terminal animation.
 
-- **`extensions/rich/index.ts`**: 24K gold **RICH** startup header and `/rich` falling-gold rain animation in the terminal TUI.
-- **`extensions/grok/index.ts`**: Grok / xAI `/grok` extension with service tier control, usage quota display, and native xAI server tools.
-- **`extensions/gemini/index.ts`**: Gemini `/gemini` extension that injects native Interactions API server tools.
+## Extensions
+
+| Extension | Command | What it does |
+| --- | --- | --- |
+| `extensions/rich/index.ts` | `/rich` | 24K TrueColor startup banner & falling-gold TUI animation |
+| `extensions/grok/index.ts` | `/grok` | xAI `tier` (1x/2x), `usage` quota check, native search/image/code tools |
+| `extensions/gemini/index.ts` | `/gemini` | Google Interactions native `google_search`, `url_context`, `code_execution` |
 
 ## Features
 
-- **24K Gold Startup Header**: Automatically replaces Pi's default startup header with a 24-bit TrueColor metallic gold `RICH · GOLD EDITION` banner (auto-adapts to narrow terminals).
-- **`/rich [seconds]` Command**: Opens a centered overlay right in the terminal with:
-  - High-density falling 24K gold bars (`▐999▌`, `▐AU▌`, `▄███▄`, `▐$$$▌`), spinning coins (`$`, `¥`, `◉`, `●`), gems, and golden dust.
-  - Animated metallic sheen sweeping across the central `RICH` emblem and borders.
-  - Impact sparks, an accumulating gold pile at the bottom, and a live wealth counter.
-  - Press **`Esc`** to exit (or pass an optional duration in seconds, e.g. `/rich 5`).
-- **Grok / xAI Extension (`/grok`)**:
-  - Service tier control (`default` / `priority`) with footer indicator for xAI models.
-  - xAI subscription usage/quota checking (`/grok usage`).
-  - Native xAI server tools (`web_search`, `x_search`, `image_generation`, `code_interpreter`) with auto-saving and inline display of generated images.
-- **Gemini Extension (`/gemini`)**:
-  - Injects Interactions API server tools into Google AI Ultra (`google-interactions`) requests.
-  - `google_search` and `url_context` default on; `code_execution` defaults off.
-  - Local `web_search` is suppressed while native search is on.
+### `/rich` — Emotional Wealth (TUI only)
+- **24K Gold Banner**: Replaces Pi's default startup header with a TrueColor `RICH · GOLD EDITION` banner (auto-compacts on narrow terminals).
+- **`/rich [seconds]`**: Drops 24K gold bars, spinning coins, gems, sparks, a rising gold pile, and a live wealth counter over your terminal. Press `Esc` to return to reality, or pass seconds (e.g. `/rich 5`).
+
+### `/grok` — Save Smart, Spend Double (`xai` / `openai-responses`)
+- **Double the spend (`tier`)**: Switch between `default` (1x) and `priority` (2x, lower latency; aliases `fast`/`on`). Injects `service_tier` and stamps the active tier next to the model name in Pi's footer.
+- **Check the tab (`usage`)**: Fetches xAI subscription quota, reset countdown, product breakdown, and prepaid balance (requires xAI OAuth via `/login`).
+- **Save on tools**:
+  - `web_search` *(default: `on`)* — native xAI web search & browsing; automatically suppresses local `web_search`.
+  - `x_search` *(default: `on`)* — native X posts, users, and threads search.
+  - `image` *(default: `auto`, `auto | generate | edit | off`)* — native image generation/editing; auto-saves to `~/.pi/agent/xai-images` (override via `imageDir`), renders inline in TUI, and replays the last 2 images for multi-turn edits.
+  - `code_interpreter` *(default: `off`)* — xAI cloud Python sandbox.
+
+### `/gemini` — Free Rides on Google (`google-interactions`)
+- `google_search` *(default: `on`)* — native Google Search grounding; automatically suppresses local `web_search`.
+- `url_context` *(default: `on`)* — native public URL fetching (up to 20 URLs; no localhost, private hosts, or tunnels).
+- `code_execution` *(default: `off`)* — Google server-side Python sandbox.
 
 ## Installation
 
-### Local path
-
 ```bash
-pi install /root/workspace/pi-rich
-```
-
-### One-off test (without adding to settings)
-
-```bash
-pi -e /root/workspace/pi-rich
-```
-
-### From git / npm (once published)
-
-```bash
+pi install /root/workspace/pi-rich   # local install
+pi -e /root/workspace/pi-rich        # one-off tryout
+# Once published:
 pi install git:github.com/<your-user>/pi-rich
-# or
 pi install npm:pi-rich
 ```
 
-## Selecting Extensions
+### Selecting Extensions
 
-By default, installing `pi-rich` enables all bundled extensions. You can toggle individual sub-extensions interactively with `pi config`, or filter them in `~/.pi/agent/settings.json` (or project `.pi/settings.json`):
-
-```json
-{
-  "packages": [
-    {
-      "source": "npm:pi-rich",
-      "extensions": ["extensions/grok/index.ts"]
-    }
-  ]
-}
-```
-
-Or exclude a specific one:
+Toggle sub-extensions with `pi config`, or filter in `~/.pi/agent/settings.json` (or `.pi/settings.json`):
 
 ```json
 {
@@ -75,31 +62,39 @@ Or exclude a specific one:
 }
 ```
 
-## Package Layout
+## Commands
+
+Run `pi` (or `/reload` in an active session):
+
+```text
+/rich [seconds]                                                # 24K gold rain (Esc to exit)
+/grok                                                          # interactive Grok menu
+/grok usage                                                    # xAI quota & prepaid balance
+/grok tier [default | priority]                                # 1x standard / 2x priority
+/grok [web_search | x_search | code_interpreter] [on | off]    # toggle xAI server tools
+/grok image [auto | generate | edit | off]                     # image generation mode
+/gemini                                                        # interactive Gemini menu
+/gemini [google_search | url_context | code_execution] [on | off]
+```
+
+## Configuration
+
+Settings persist under `~/.pi/agent/` (or `$PI_CODING_AGENT_DIR`):
+
+- `grok.json`: `{ "tier": "priority", "web_search": true, "x_search": true, "image": "auto", "code_interpreter": false, "imageDir": "..." }`
+- `gemini.json`: `{ "google_search": true, "url_context": true, "code_execution": false }`
+
+## Layout & Development
 
 ```text
 pi-rich/
-├── package.json
-├── README.md
-├── CHANGELOG.md
-└── extensions/
-    ├── rich/
-    │   └── index.ts
-    ├── grok/
-    │   ├── index.ts
-    │   ├── tools.ts
-    │   └── usage.ts
-    └── gemini/
-        └── index.ts
+├── extensions/
+│   ├── rich/index.ts          # 24K header & /rich gold rain
+│   ├── grok/                  # /grok command, footer tier, server tools, usage
+│   └── gemini/index.ts        # /gemini command & Google Interactions tools
+└── tests/                     # Vitest unit & integration tests
 ```
 
-## Usage
-
-After installing, start `pi` (or run `/reload` inside an active session):
-
-- `/rich` — Start the 24K falling-gold animation (`Esc` to exit)
-- `/rich 5` — Play the animation for 5 seconds and close automatically
-- `/grok [usage | tier | web_search | x_search | image | code_interpreter]` — Manage Grok / xAI usage, service tier, and native server tools
-- `/gemini [google_search | url_context | code_execution]` — Toggle Gemini `google_search`, `url_context`, and `code_execution`
-
-> Note: Both the custom header and the `/rich` overlay require Pi's interactive terminal TUI mode.
+```bash
+npm test
+```
