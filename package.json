@@ -1,16 +1,21 @@
 {
   "name": "pi-rich",
   "version": "0.1.0",
-  "description": "24K gold RICH startup logo and falling-gold rain animation (/rich) for Pi",
+  "description": "RICH (Recursive Improvement Capability Harness) for Pi: 24K gold startup banner & /rich animation, Grok/xAI (/grok), and Gemini (/gemini) server tools",
   "type": "module",
   "license": "MIT",
   "keywords": [
     "pi-package",
     "pi",
     "extension",
+    "harness",
     "gold",
     "animation",
-    "tui"
+    "tui",
+    "grok",
+    "xai",
+    "gemini",
+    "google"
   ],
   "files": [
     "extensions",
@@ -19,11 +24,26 @@
   ],
   "pi": {
     "extensions": [
-      "./extensions/index.ts"
+      "./extensions/rich/index.ts",
+      "./extensions/grok/index.ts",
+      "./extensions/gemini/index.ts"
     ]
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "tsc --noEmit && vitest run",
+    "test:coverage": "vitest run --coverage"
   },
   "peerDependencies": {
     "@earendil-works/pi-coding-agent": "*",
     "@earendil-works/pi-tui": "*"
+  },
+  "devDependencies": {
+    "@earendil-works/pi-coding-agent": "^1.12.0",
+    "@earendil-works/pi-tui": "^1.12.0",
+    "@types/node": "^26.6.12",
+    "@vitest/coverage-v8": "^5.1.2",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
   }
 }
