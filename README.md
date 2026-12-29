@@ -43,14 +43,6 @@ A multi-extension Pi package built around the art of being **RICH**:
 
 ```bash
 pi install npm:pi-rich
-pi install git:github.com/oilbeater/pi-rich
-```
-
-For local development:
-
-```bash
-pi install ./pi-rich   # local install
-pi -e ./pi-rich        # one-off tryout
 ```
 
 ### Selecting Extensions
@@ -103,4 +95,5 @@ pi-rich/
 
 ```bash
 npm test
+pi -e .   # local tryout
 ```
