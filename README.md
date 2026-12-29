@@ -3,6 +3,8 @@
 **RICH — Recursive Improvement Capability Harness** for Pi.  
 *Spend less where you can, spend double where it counts, and rain 24K gold when the code won't compile.*
 
+![pi-rich demo](docs/demo.gif)
+
 A multi-extension Pi package built around the art of being **RICH**:
 - **Save money** — inject native Grok & Gemini search tools and suppress local `web_search` so you stop paying extra for third-party search APIs.
 - **Spend 2x faster** — flip Grok into `priority` tier to pay double for lower latency, complete with a VIP badge in your footer.
