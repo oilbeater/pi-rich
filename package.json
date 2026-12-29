@@ -4,6 +4,14 @@
   "description": "RICH (Recursive Improvement Capability Harness) for Pi: 24K gold startup banner & /rich animation, Grok/xAI (/grok), and Gemini (/gemini) server tools",
   "type": "module",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/oilbeater/pi-rich.git"
+  },
+  "homepage": "https://github.com/oilbeater/pi-rich#readme",
+  "bugs": {
+    "url": "https://github.com/oilbeater/pi-rich/issues"
+  },
   "keywords": [
     "pi-package",
     "pi",

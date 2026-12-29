@@ -40,11 +40,15 @@ A multi-extension Pi package built around the art of being **RICH**:
 ## Installation
 
 ```bash
-pi install /root/workspace/pi-rich   # local install
-pi -e /root/workspace/pi-rich        # one-off tryout
-# Once published:
-pi install git:github.com/<your-user>/pi-rich
 pi install npm:pi-rich
+pi install git:github.com/oilbeater/pi-rich
+```
+
+For local development:
+
+```bash
+pi install ./pi-rich   # local install
+pi -e ./pi-rich        # one-off tryout
 ```
 
 ### Selecting Extensions
