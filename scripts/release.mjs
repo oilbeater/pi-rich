@@ -9,15 +9,21 @@ import { createInterface } from "node:readline/promises";
 const ROOT = path.resolve(import.meta.dirname, "..");
 const PACKAGE_JSON = path.join(ROOT, "package.json");
 const CHANGELOG_MD = path.join(ROOT, "CHANGELOG.md");
+const WORKFLOW_FILE = "release.yml";
 
 const USAGE = `Usage: npm run release -- <patch|minor|major|x.y.z> [options]
 
+By default, pushes the release commit and tag so GitHub Actions publishes to npm
+via Trusted Publishing (OIDC) without browser 2FA prompts.
+
 Options:
   --dry-run        Run checks and preview release without making changes
-  --tag <tag>      npm dist-tag (default: latest, or next for prereleases)
-  --otp <code>     npm one-time password for 2FA
+  --local          Publish directly from this machine instead of GitHub Actions
+  --tag <tag>      npm dist-tag (with --local; Actions uses latest / next)
+  --otp <code>     npm one-time password for 2FA (with --local)
   --allow-branch   Allow releasing from a branch other than main
   --no-github      Skip creating a GitHub release via gh
+  --no-watch       Do not watch the GitHub Actions workflow after pushing
   -y, --yes        Skip confirmation prompt
   -h, --help       Show this help message`;
 
@@ -57,10 +63,12 @@ function parseArgs(argv) {
   const opts = {
     bump: null,
     dryRun: false,
+    local: false,
     tag: null,
     otp: null,
     allowBranch: false,
     noGithub: false,
+    noWatch: false,
     yes: false,
     help: false,
   };
@@ -71,10 +79,14 @@ function parseArgs(argv) {
       opts.help = true;
     } else if (arg === "--dry-run") {
       opts.dryRun = true;
+    } else if (arg === "--local") {
+      opts.local = true;
     } else if (arg === "--allow-branch") {
       opts.allowBranch = true;
     } else if (arg === "--no-github") {
       opts.noGithub = true;
+    } else if (arg === "--no-watch") {
+      opts.noWatch = true;
     } else if (arg === "-y" || arg === "--yes") {
       opts.yes = true;
     } else if (arg === "--tag") {
@@ -157,11 +169,50 @@ async function confirm(question) {
   }
 }
 
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function findWorkflowRunId(headSha) {
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const raw = tryCapture("gh", [
+      "run",
+      "list",
+      "--workflow",
+      WORKFLOW_FILE,
+      "--limit",
+      "5",
+      "--json",
+      "databaseId,headSha",
+    ]);
+    if (raw) {
+      try {
+        const runs = JSON.parse(raw);
+        const matched = runs.find((entry) => entry.headSha === headSha);
+        if (matched?.databaseId) {
+          return String(matched.databaseId);
+        }
+      } catch {
+        return null;
+      }
+    }
+    await sleep(2000);
+  }
+  return null;
+}
+
 async function main() {
   const opts = parseArgs(process.argv.slice(2));
   if (opts.help || !opts.bump) {
     console.log(USAGE);
     process.exit(opts.help ? 0 : 1);
+  }
+
+  if (!opts.local && opts.tag) {
+    fail("--tag can only be used with --local (GitHub Actions automatically uses 'next' for prereleases and 'latest' otherwise).");
+  }
+  if (!opts.local && opts.otp) {
+    fail("--otp can only be used with --local.");
   }
 
   const pkg = JSON.parse(readFileSync(PACKAGE_JSON, "utf8"));
@@ -211,12 +262,15 @@ async function main() {
   const changelog = readFileSync(CHANGELOG_MD, "utf8");
   const releaseNotes = extractUnreleasedNotes(changelog, nextVersion);
 
-  const npmUser = tryCapture("npm", ["whoami"]);
-  if (!npmUser) {
-    if (opts.dryRun) {
-      console.warn("[dry-run] Warning: not logged in to npm (run 'npm login' before releasing).");
-    } else {
-      fail("Not logged in to npm. Run 'npm login' first.");
+  let npmUser = null;
+  if (opts.local) {
+    npmUser = tryCapture("npm", ["whoami"]);
+    if (!npmUser) {
+      if (opts.dryRun) {
+        console.warn("[dry-run] Warning: not logged in to npm (run 'npm login' before releasing locally).");
+      } else {
+        fail("Not logged in to npm. Run 'npm login' first.");
+      }
     }
   }
 
@@ -226,16 +280,18 @@ async function main() {
   console.log("\nPreviewing npm package contents...");
   run("npm", ["pack", "--dry-run"]);
 
-  const hasGh = !opts.noGithub && tryCapture("gh", ["auth", "status"]) !== null;
+  const hasGh = tryCapture("gh", ["auth", "status"]) !== null;
+  const createGhRelease = !opts.noGithub && hasGh;
+  const watchWorkflow = !opts.local && !opts.noWatch && hasGh;
 
   console.log("\nRelease summary");
   console.log(`  Package:      ${pkg.name}`);
   console.log(`  Version:      ${currentVersion} -> ${nextVersion}`);
   console.log(`  Branch:       ${branch}`);
   console.log(`  Git tag:      ${tagName}`);
+  console.log(`  Publish via:  ${opts.local ? `local npm (${npmUser ?? "not logged in"})` : `GitHub Actions OIDC (${WORKFLOW_FILE})`}`);
   console.log(`  npm dist-tag: ${distTag}`);
-  console.log(`  npm user:     ${npmUser ?? "(not logged in)"}`);
-  console.log(`  GitHub rel:   ${hasGh ? "yes (via gh)" : "no"}`);
+  console.log(`  GitHub rel:   ${createGhRelease ? "yes (via gh)" : "no"}`);
   console.log(`\nRelease notes (${date}):\n${releaseNotes}\n`);
 
   if (opts.dryRun) {
@@ -245,16 +301,21 @@ async function main() {
     console.log("  git add package.json package-lock.json CHANGELOG.md");
     console.log(`  git commit -m "chore: release ${tagName}"`);
     console.log(`  git tag -a ${tagName} -m "${tagName}"`);
-    console.log(`  npm publish --access public --tag ${distTag}${opts.otp ? " --otp ***" : ""}`);
+    if (opts.local) {
+      console.log(`  npm publish --access public --tag ${distTag}${opts.otp ? " --otp ***" : ""}`);
+    }
     console.log(`  git push origin ${branch} ${tagName}`);
-    if (hasGh) {
+    if (createGhRelease) {
       console.log(`  gh release create ${tagName} --title "${tagName}"${isPrerelease ? " --prerelease" : ""} --notes ...`);
+    }
+    if (watchWorkflow) {
+      console.log(`  gh run watch <run-id> --exit-status (${WORKFLOW_FILE})`);
     }
     return;
   }
 
   if (!opts.yes) {
-    const ok = await confirm(`Proceed with publishing ${pkg.name}@${nextVersion}? [y/N] `);
+    const ok = await confirm(`Proceed with releasing ${pkg.name}@${nextVersion}? [y/N] `);
     if (!ok) {
       console.log("Release cancelled.");
       process.exit(0);
@@ -275,23 +336,26 @@ async function main() {
   run("git", ["add", ...filesToStage]);
   run("git", ["commit", "-m", `chore: release ${tagName}`]);
   run("git", ["tag", "-a", tagName, "-m", tagName]);
+  const releaseSha = capture("git", ["rev-parse", "HEAD"]);
 
-  console.log("\nPublishing to npm...");
-  const publishArgs = ["publish", "--access", "public", "--tag", distTag];
-  if (opts.otp) {
-    publishArgs.push("--otp", opts.otp);
-  }
-  const publishResult = spawnSync("npm", publishArgs, { cwd: ROOT, stdio: "inherit" });
-  if (publishResult.error || publishResult.status !== 0) {
-    console.error("\nnpm publish failed. Nothing was pushed to git.");
-    console.error(`To roll back the local release commit and tag, run:\n  git tag -d ${tagName} && git reset --hard HEAD~1`);
-    process.exit(publishResult.status ?? 1);
+  if (opts.local) {
+    console.log("\nPublishing to npm...");
+    const publishArgs = ["publish", "--access", "public", "--tag", distTag];
+    if (opts.otp) {
+      publishArgs.push("--otp", opts.otp);
+    }
+    const publishResult = spawnSync("npm", publishArgs, { cwd: ROOT, stdio: "inherit" });
+    if (publishResult.error || publishResult.status !== 0) {
+      console.error("\nnpm publish failed. Nothing was pushed to git.");
+      console.error(`To roll back the local release commit and tag, run:\n  git tag -d ${tagName} && git reset --hard HEAD~1`);
+      process.exit(publishResult.status ?? 1);
+    }
   }
 
   console.log("\nPushing commit and tag to origin...");
   run("git", ["push", "origin", branch, tagName]);
 
-  if (hasGh) {
+  if (createGhRelease) {
     console.log("\nCreating GitHub release...");
     const ghArgs = ["release", "create", tagName, "--title", tagName, "--notes", releaseNotes];
     if (isPrerelease) {
@@ -299,7 +363,17 @@ async function main() {
     }
     const ghResult = spawnSync("gh", ghArgs, { cwd: ROOT, stdio: "inherit" });
     if (ghResult.error || ghResult.status !== 0) {
-      console.warn(`\nWarning: npm and git succeeded, but 'gh release create' failed. You can create the GitHub release manually.`);
+      console.warn("\nWarning: 'gh release create' failed. You can create the GitHub release manually.");
+    }
+  }
+
+  if (watchWorkflow) {
+    console.log(`\nWaiting for GitHub Actions (${WORKFLOW_FILE}) to publish ${pkg.name}@${nextVersion}...`);
+    const runId = await findWorkflowRunId(releaseSha);
+    if (runId) {
+      run("gh", ["run", "watch", runId, "--exit-status"]);
+    } else {
+      console.warn("Could not find the triggered workflow run yet. Check GitHub Actions in the repository.");
     }
   }
 
