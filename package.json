@@ -1,6 +1,6 @@
 {
   "name": "pi-rich",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "RICH (Recursive Improvement Capability Harness) for Pi: 24K gold startup banner & /rich animation, Grok/xAI (/grok), Gemini (/gemini), and MiniMax (/minimax) server tools",
   "type": "module",
   "license": "MIT",
