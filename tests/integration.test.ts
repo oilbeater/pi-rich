@@ -31,10 +31,10 @@ describe("pi runtime integration", () => {
 		const loaded = await discoverAndLoadExtensions(paths, process.cwd(), temp.dir);
 
 		expect(loaded.errors).toEqual([]);
-		expect(loaded.extensions).toHaveLength(3);
+		expect(loaded.extensions).toHaveLength(4);
 
 		const commands = loaded.extensions.flatMap((ext) => [...ext.commands.keys()]).sort();
-		expect(commands).toEqual(["gemini", "grok", "rich"]);
+		expect(commands).toEqual(["gemini", "grok", "minimax", "rich"]);
 	});
 
 	it("dispatches before_provider_request through real ExtensionRunner", async () => {
@@ -44,7 +44,11 @@ describe("pi runtime integration", () => {
 		);
 
 		const loaded = await discoverAndLoadExtensions(
-			[resolve("extensions/gemini/index.ts"), resolve("extensions/grok/index.ts")],
+			[
+				resolve("extensions/gemini/index.ts"),
+				resolve("extensions/grok/index.ts"),
+				resolve("extensions/minimax/index.ts"),
+			],
 			process.cwd(),
 			temp.dir,
 		);
@@ -73,6 +77,14 @@ describe("pi runtime integration", () => {
 		})) as Record<string, unknown>;
 		expect(grokPayload.service_tier).toBe("priority");
 		expect(grokPayload.tools).toEqual([{ type: "web_search" }]);
+
+		currentModel = { provider: "minimax", id: "MiniMax-M2.7", api: "anthropic-messages" };
+		const minimaxPayload = (await runner.emitBeforeProviderRequest({
+			model: "MiniMax-M2.7",
+			messages: [],
+			tools: [{ name: "web_search", input_schema: { type: "object" } }],
+		})) as Record<string, unknown>;
+		expect(minimaxPayload.tools).toEqual([{ type: "web_search_20250305", name: "web_search" }]);
 	});
 
 	it("patches real FooterComponent render for xai models and respects width", () => {

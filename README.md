@@ -6,7 +6,7 @@
 ![pi-rich demo](docs/demo.gif)
 
 A multi-extension Pi package built around the art of being **RICH**:
-- **Save money** — inject native Grok & Gemini search tools and suppress local `web_search` so you stop paying extra for third-party search APIs.
+- **Save money** — inject native Grok, Gemini & MiniMax search tools and suppress local `web_search` so you stop paying extra for third-party search APIs.
 - **Spend 2x faster** — flip Grok into `priority` tier to pay double for lower latency, complete with a VIP badge in your footer.
 - **Watch the balance** — check xAI subscription usage before `2x` drains your quota.
 - **Feel rich** — replace Pi's banner with 24K gold and trigger a falling-gold terminal animation.
@@ -18,6 +18,7 @@ A multi-extension Pi package built around the art of being **RICH**:
 | `extensions/rich/index.ts` | `/rich` | 24K TrueColor startup banner & falling-gold TUI animation |
 | `extensions/grok/index.ts` | `/grok` | xAI `tier` (1x/2x), `usage` quota check, native search/image/code tools |
 | `extensions/gemini/index.ts` | `/gemini` | Google Interactions native `google_search`, `url_context`, `code_execution` |
+| `extensions/minimax/index.ts` | `/minimax` | MiniMax native `web_search` (`minimax` & `minimax-cn`) |
 
 ## Features
 
@@ -38,6 +39,9 @@ A multi-extension Pi package built around the art of being **RICH**:
 - `google_search` *(default: `on`)* — native Google Search grounding; automatically suppresses local `web_search`.
 - `url_context` *(default: `on`)* — native public URL fetching (up to 20 URLs; no localhost, private hosts, or tunnels).
 - `code_execution` *(default: `off`)* — Google server-side Python sandbox.
+
+### `/minimax` — Native Search on MiniMax (`minimax`, `minimax-cn` / `anthropic-messages`)
+- `web_search` *(default: `on`)* — native MiniMax server-side web search (`web_search_20250305`); automatically suppresses local `web_search`.
 
 ## Installation
 
@@ -73,6 +77,8 @@ Run `pi` (or `/reload` in an active session):
 /grok image [auto | generate | edit | off]                     # image generation mode
 /gemini                                                        # interactive Gemini menu
 /gemini [google_search | url_context | code_execution] [on | off]
+/minimax                                                       # interactive MiniMax menu
+/minimax web_search [on | off]                                 # toggle MiniMax native web_search
 ```
 
 ## Configuration
@@ -81,6 +87,7 @@ Settings persist under `~/.pi/agent/` (or `$PI_CODING_AGENT_DIR`):
 
 - `grok.json`: `{ "tier": "priority", "web_search": true, "x_search": true, "image": "auto", "code_interpreter": false, "imageDir": "..." }`
 - `gemini.json`: `{ "google_search": true, "url_context": true, "code_execution": false }`
+- `minimax.json`: `{ "web_search": true }`
 
 ## Layout & Development
 
@@ -89,7 +96,8 @@ pi-rich/
 ├── extensions/
 │   ├── rich/index.ts          # 24K header & /rich gold rain
 │   ├── grok/                  # /grok command, footer tier, server tools, usage
-│   └── gemini/index.ts        # /gemini command & Google Interactions tools
+│   ├── gemini/index.ts        # /gemini command & Google Interactions tools
+│   └── minimax/index.ts       # /minimax command & MiniMax server tools
 └── tests/                     # Vitest unit & integration tests
 ```
 
