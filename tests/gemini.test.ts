@@ -60,24 +60,15 @@ describe("gemini extension", () => {
 		expect(pi.getActiveTools()).toEqual(["read", "web_search"]);
 	});
 
-	it("injects and clears system prompt guidance", async () => {
-		const pi = createMockPi();
+	it("syncs tools in before_agent_start without modifying system prompt sections", () => {
+		const pi = createMockPi(["read", "web_search"]);
 		geminiPlugin(pi.api);
 		const google = createMockContext({ model: GOOGLE_MODEL, hasUI: true });
-		const other = createMockContext({ model: OTHER_MODEL, hasUI: true });
 
-		const event1 = { systemPromptOptions: { sections: {} as Record<string, string> } };
-		pi.emit("before_agent_start", event1, google.ctx);
-		expect(event1.systemPromptOptions.sections.gemini_tools).toContain("google_search, url_context");
-
-		pi.emit("before_agent_start", event1, other.ctx);
-		expect(event1.systemPromptOptions.sections.gemini_tools).toBeUndefined();
-
-		await pi.commands.get("gemini")!.handler("google_search off", google.ctx);
-		await pi.commands.get("gemini")!.handler("url_context off", google.ctx);
-		const event2 = { systemPromptOptions: { sections: { gemini_tools: "stale" } as Record<string, string> } };
-		pi.emit("before_agent_start", event2, google.ctx);
-		expect(event2.systemPromptOptions.sections.gemini_tools).toBeUndefined();
+		const event = { systemPromptOptions: { sections: {} as Record<string, string> } };
+		pi.emit("before_agent_start", event, google.ctx);
+		expect(pi.getActiveTools()).toEqual(["read"]);
+		expect(event.systemPromptOptions.sections).toEqual({});
 	});
 
 	it("deduplicates managed tools and strips external web_search only when google_search is enabled", async () => {

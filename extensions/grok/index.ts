@@ -4,7 +4,6 @@ import { join } from "node:path";
 import { FooterComponent, type ExtensionAPI, type ExtensionContext } from "@earendil-works/pi-coding-agent";
 import {
 	applyServerToolsPayload,
-	buildGuidance,
 	extractStreamActivity,
 	hydrateSessionImages,
 	IMAGE_ENTRY_TYPE,
@@ -28,7 +27,6 @@ import {
 
 const ON_OFF = ["on", "off"] as const;
 const SERVICE_TIERS = ["default", "priority"] as const;
-const SECTION_KEY = "grok_tools";
 
 type ServiceTier = (typeof SERVICE_TIERS)[number];
 
@@ -397,11 +395,8 @@ export default function grokPlugin(pi: ExtensionAPI) {
 		syncTools(ctx);
 	});
 
-	pi.on("before_agent_start", (event, ctx) => {
+	pi.on("before_agent_start", (_event, ctx) => {
 		syncTools(ctx);
-		const guidance = buildGuidance(ctx.model, config);
-		if (guidance) event.systemPromptOptions.sections[SECTION_KEY] = guidance;
-		else delete event.systemPromptOptions.sections[SECTION_KEY];
 	});
 
 	pi.on("before_provider_request", (event, ctx) => {

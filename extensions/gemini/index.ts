@@ -10,23 +10,19 @@ interface GeminiConfig {
 }
 
 const ON_OFF = ["on", "off"] as const;
-const SECTION_KEY = "gemini_tools";
 
 const TOGGLES = {
 	google_search: {
 		on: "google_search grounding",
 		off: "disable native search",
-		note: "google_search grounds answers in Google Search.",
 	},
 	url_context: {
 		on: "fetch public page content",
 		off: "disable URL context",
-		note: "url_context fetches public page content (max 20 URLs; no localhost, private hosts, or tunnels).",
 	},
 	code_execution: {
 		on: "server-side Python sandbox",
 		off: "disable code execution",
-		note: "code_execution runs Python in Google's server sandbox.",
 	},
 } as const;
 
@@ -84,16 +80,6 @@ function isExternalWebSearch(tool: unknown): boolean {
 	if (!isRecord(tool)) return false;
 	if (tool.type === "function" && tool.name === "web_search") return true;
 	return isRecord(tool.function) && tool.function.name === "web_search";
-}
-
-function buildGuidance(model: ExtensionContext["model"], config: GeminiConfig): string | undefined {
-	if (!isGoogleInteractions(model)) return undefined;
-	const enabled = TOGGLE_KEYS.filter((k) => config[k]);
-	if (enabled.length === 0) return undefined;
-	return [
-		`Native Gemini server tools enabled: ${enabled.join(", ")}. Use them directly; cite source URLs inline.`,
-		...enabled.map((k) => TOGGLES[k].note),
-	].join(" ");
 }
 
 function applyServerToolsPayload(
@@ -264,11 +250,8 @@ export default function geminiPlugin(pi: ExtensionAPI) {
 		syncTools(ctx);
 	});
 
-	pi.on("before_agent_start", (event, ctx) => {
+	pi.on("before_agent_start", (_event, ctx) => {
 		syncTools(ctx);
-		const guidance = buildGuidance(ctx.model, config);
-		if (guidance) event.systemPromptOptions.sections[SECTION_KEY] = guidance;
-		else delete event.systemPromptOptions.sections[SECTION_KEY];
 	});
 
 	pi.on("before_provider_request", (event, ctx) => {

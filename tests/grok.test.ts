@@ -109,19 +109,20 @@ describe("grok extension", () => {
 		expect(pi.getActiveTools()).toEqual(["read", "web_search"]);
 	});
 
-	it("injects service_tier and server tools in before_provider_request and sets guidance", () => {
+	it("injects service_tier and server tools in before_provider_request without modifying system prompt", () => {
 		writeFileSync(
 			join(temp.dir, "grok.json"),
 			JSON.stringify({ tier: "priority", web_search: true, x_search: true, image: "auto", code_interpreter: false }),
 		);
 
-		const pi = createMockPi();
+		const pi = createMockPi(["read", "web_search"]);
 		grokPlugin(pi.api);
 		const xai = createMockContext({ model: XAI_MODEL }).ctx;
 
 		const agentEvent = { systemPromptOptions: { sections: {} as Record<string, string> } };
 		pi.emit("before_agent_start", agentEvent, xai);
-		expect(agentEvent.systemPromptOptions.sections.grok_tools).toContain("web_search, x_search, image_generation(auto)");
+		expect(pi.getActiveTools()).toEqual(["read"]);
+		expect(agentEvent.systemPromptOptions.sections).toEqual({});
 
 		const payload = pi.emit(
 			"before_provider_request",

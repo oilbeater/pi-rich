@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 - Added `/minimax` extension (`extensions/minimax/index.ts`): `/minimax` (`web_search`) for native MiniMax server-side web search on `minimax` and `minimax-cn` (`anthropic-messages`).
+- Removed system prompt guidance sections (`grok_tools`, `gemini_tools`, `minimax_tools`) across model extensions to keep the initial system prompt minimal.
 
 ## [0.1.0] - 2026-12-29
 

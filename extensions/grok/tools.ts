@@ -49,17 +49,6 @@ function isExternalWebSearch(tool: unknown): boolean {
 	return isRecord(tool.function) && tool.function.name === "web_search";
 }
 
-export function buildGuidance(model: ExtensionContext["model"], config: GrokToolsConfig): string | undefined {
-	if (!isXaiResponses(model)) return undefined;
-	const enabled: string[] = [];
-	if (config.web_search) enabled.push("web_search");
-	if (config.x_search) enabled.push("x_search");
-	if (config.image !== "off") enabled.push(`image_generation(${config.image})`);
-	if (config.code_interpreter) enabled.push("code_interpreter");
-	if (enabled.length === 0) return undefined;
-	return `Native xAI server tools enabled: ${enabled.join(", ")}. Use them directly; cite URLs inline and treat generated images as auto-saved and displayed.`;
-}
-
 export function applyServerToolsPayload(
 	payload: Record<string, unknown>,
 	model: ExtensionContext["model"],

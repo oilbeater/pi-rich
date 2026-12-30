@@ -97,23 +97,15 @@ describe("minimax extension", () => {
 		expect(pi.getActiveTools()).toEqual(["read", "web_search"]);
 	});
 
-	it("injects and clears system prompt guidance", async () => {
-		const pi = createMockPi();
+	it("syncs tools in before_agent_start without modifying system prompt sections", () => {
+		const pi = createMockPi(["read", "web_search"]);
 		minimaxPlugin(pi.api);
 		const mm = createMockContext({ model: MINIMAX_ANTHROPIC, hasUI: true });
-		const other = createMockContext({ model: OTHER_MODEL, hasUI: true });
 
-		const event1 = { systemPromptOptions: { sections: {} as Record<string, string> } };
-		pi.emit("before_agent_start", event1, mm.ctx);
-		expect(event1.systemPromptOptions.sections.minimax_tools).toContain("web_search");
-
-		pi.emit("before_agent_start", event1, other.ctx);
-		expect(event1.systemPromptOptions.sections.minimax_tools).toBeUndefined();
-
-		await pi.commands.get("minimax")!.handler("web_search off", mm.ctx);
-		const event2 = { systemPromptOptions: { sections: { minimax_tools: "stale" } as Record<string, string> } };
-		pi.emit("before_agent_start", event2, mm.ctx);
-		expect(event2.systemPromptOptions.sections.minimax_tools).toBeUndefined();
+		const event = { systemPromptOptions: { sections: {} as Record<string, string> } };
+		pi.emit("before_agent_start", event, mm.ctx);
+		expect(pi.getActiveTools()).toEqual(["read"]);
+		expect(event.systemPromptOptions.sections).toEqual({});
 	});
 
 	it("deduplicates managed tools and strips external web_search only when web_search is enabled", async () => {

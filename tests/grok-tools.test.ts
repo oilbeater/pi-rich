@@ -3,7 +3,6 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
 	applyServerToolsPayload,
-	buildGuidance,
 	extractStreamActivity,
 	hydrateSessionImages,
 	IMAGE_ENTRY_TYPE,
@@ -34,17 +33,10 @@ describe("grok tools", () => {
 		temp.restore();
 	});
 
-	it("identifies xai openai-responses models and builds guidance", () => {
+	it("identifies xai openai-responses models", () => {
 		expect(isXaiResponses(XAI_MODEL)).toBe(true);
 		expect(isXaiResponses(XAI_CHAT)).toBe(false);
 		expect(isXaiResponses(undefined)).toBe(false);
-
-		const allOff: GrokToolsConfig = { web_search: false, x_search: false, image: "off", code_interpreter: false };
-		expect(buildGuidance(XAI_MODEL, allOff)).toBeUndefined();
-
-		const full: GrokToolsConfig = { web_search: true, x_search: true, image: "edit", code_interpreter: true };
-		const guidance = buildGuidance(XAI_MODEL, full);
-		expect(guidance).toContain("web_search, x_search, image_generation(edit), code_interpreter");
 	});
 
 	it("saves generated images with detected format and edit/gen filename prefix", () => {

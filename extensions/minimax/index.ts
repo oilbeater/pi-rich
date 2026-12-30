@@ -8,13 +8,11 @@ interface MinimaxConfig {
 }
 
 const ON_OFF = ["on", "off"] as const;
-const SECTION_KEY = "minimax_tools";
 
 const TOGGLES = {
 	web_search: {
 		on: "native MiniMax web search",
 		off: "disable web_search",
-		note: "web_search searches the web natively on MiniMax servers.",
 	},
 } as const;
 
@@ -68,16 +66,6 @@ function isMinimaxAnthropic(model: ExtensionContext["model"]): boolean {
 
 function isExternalWebSearch(tool: unknown): boolean {
 	return isRecord(tool) && (tool.type === undefined || tool.type === "custom") && tool.name === "web_search";
-}
-
-function buildGuidance(model: ExtensionContext["model"], config: MinimaxConfig): string | undefined {
-	if (!isMinimaxAnthropic(model)) return undefined;
-	const enabled = TOGGLE_KEYS.filter((k) => config[k]);
-	if (enabled.length === 0) return undefined;
-	return [
-		`Native MiniMax server tools enabled: ${enabled.join(", ")}. Use them directly; cite source URLs inline.`,
-		...enabled.map((k) => TOGGLES[k].note),
-	].join(" ");
 }
 
 function applyServerToolsPayload(
@@ -246,11 +234,8 @@ export default function minimaxPlugin(pi: ExtensionAPI) {
 		syncTools(ctx);
 	});
 
-	pi.on("before_agent_start", (event, ctx) => {
+	pi.on("before_agent_start", (_event, ctx) => {
 		syncTools(ctx);
-		const guidance = buildGuidance(ctx.model, config);
-		if (guidance) event.systemPromptOptions.sections[SECTION_KEY] = guidance;
-		else delete event.systemPromptOptions.sections[SECTION_KEY];
 	});
 
 	pi.on("before_provider_request", (event, ctx) => {
