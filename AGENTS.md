@@ -2,20 +2,27 @@
 
 `pi-rich` (**RICH — Recursive Improvement Capability Harness**) is a multi-extension Pi package.
 
+## Principles
+
+> "Perfection is achieved, not when there is nothing more to add, but when there is nothing left to take away."
+
+- **Code is the comment.** Clear naming and direct structure beat prose; write no `//`, `/* */`, or `/** */` comments in `extensions/` or `tests/`.
+- **Never hack; fix the design.** A clever workaround is a symptom of a broken architecture.
+- **Delete ruthlessly.** Unused features and dead paths are liabilities—remove them early.
+- **Refactor continuously.** Tidy as you go; rot is prevented by habit, not heroics.
+- **Format always.** Trust the formatter, never the author—human or agent.
+- **Cure the cause, never patch the symptom.** Every bug has a root cause; fix it at the source.
+- **Simple beats clever.** Favor plain, readable logic over fancy abstractions, wrappers, or legacy shims.
+- **One name, everywhere.** Option names, config keys, CLI subcommands, and server tool names must match 1:1 (e.g. `google_search`, `url_context`, `code_execution`, `web_search`, `x_search`, `code_interpreter`).
+- **Keep flags flat.** Store boolean toggles in `TOGGLES`; handle multi-value enum options (like `tier` and `image`) explicitly.
+- **Mirror peer structure.** Peer extensions (`extensions/gemini/index.ts`, `extensions/grok/index.ts`) share the same helper names, top-to-bottom section order (`loadConfig`/`saveConfig`, `print`, `pickOption`, `completeOptions`, `syncTools`, `updateConfig`, `menuItems`, `formatStatus`, `runToggle`, `runSubcommand`), command registration, and hook order.
+
 ## Project Structure
 
 - Keep extensions self-contained under `extensions/<name>/index.ts`.
 - Minimize file count; only split a file out when it holds a distinct, cohesive responsibility (e.g., `extensions/grok/tools.ts`, `extensions/grok/usage.ts`).
 - Keep `package.json` (`pi.extensions`) and `README.md` (`Package Layout`) in sync with `extensions/`.
 - `CHANGELOG.md` `[Unreleased]` must summarize net changes since the last release, not intermediate edits.
-
-## Code Style
-
-- **No comments**: do not write `//`, `/* */`, or `/** */` comments in `extensions/` or `tests/`. Code must explain itself through clear naming and direct structure.
-- **Minimal and direct**: avoid unnecessary abstractions, wrapper functions, and legacy compatibility code. Prefer explicit, readable control flow over generic callback indirection.
-- **Consistent naming**: option names, config keys, CLI subcommands, and server tool names must match 1:1 (e.g. `google_search`, `url_context`, `code_execution`, `web_search`, `x_search`, `code_interpreter`).
-- **Keep boolean toggles simple**: store boolean flags in `TOGGLES`; handle multi-value enum options (like `tier` and `image`) explicitly.
-- **Uniform structure across peer extensions** (`extensions/gemini/index.ts` and `extensions/grok/index.ts`): follow the same helper names, top-to-bottom section order (`loadConfig`/`saveConfig`, `print`, `pickOption`, `completeOptions`, `syncTools`, `updateConfig`, `menuItems`, `formatStatus`, `runToggle`, `runSubcommand`), command registration, and hook order.
 
 ## Testing
 
