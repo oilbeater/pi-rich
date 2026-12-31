@@ -6,6 +6,7 @@ import {
 	FooterComponent,
 	initTheme,
 	SessionManager,
+	wrapRegisteredTools,
 } from "@earendil-works/pi-coding-agent";
 import { visibleWidth } from "@earendil-works/pi-tui";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -31,10 +32,63 @@ describe("pi runtime integration", () => {
 		const loaded = await discoverAndLoadExtensions(paths, process.cwd(), temp.dir);
 
 		expect(loaded.errors).toEqual([]);
-		expect(loaded.extensions).toHaveLength(4);
+		expect(loaded.extensions).toHaveLength(5);
 
 		const commands = loaded.extensions.flatMap((ext) => [...ext.commands.keys()]).sort();
 		expect(commands).toEqual(["gemini", "grok", "minimax", "rich"]);
+
+		const tools = loaded.extensions.flatMap((ext) => [...ext.tools.keys()]).sort();
+		expect(tools).toEqual(["bash", "edit", "read", "write"]);
+	});
+
+	it("wraps and executes oppi tools through real ExtensionRunner while preserving TUI renderers", async () => {
+		const prevOutputDir = process.env.OPPI_OUTPUT_DIR;
+		process.env.OPPI_OUTPUT_DIR = join(temp.dir, "oppi-output");
+		try {
+			const loaded = await discoverAndLoadExtensions([resolve("extensions/oppi/index.ts")], process.cwd(), temp.dir);
+			expect(loaded.errors).toEqual([]);
+
+			const runner = new ExtensionRunner(
+				loaded.extensions,
+				loaded.runtime,
+				temp.dir,
+				SessionManager.inMemory(),
+				{} as any,
+			);
+			runner.bindCore({ getThinkingLevel: () => "off" } as any, { getModel: () => undefined } as any);
+
+			const registered = runner.getAllRegisteredTools();
+			for (const { definition } of registered) {
+				expect(typeof definition.renderCall).toBe("function");
+				expect(typeof definition.renderResult).toBe("function");
+			}
+
+			const wrapped = new Map(wrapRegisteredTools(registered, runner).map((tool) => [tool.name, tool]));
+			const filePath = join(temp.dir, "hello.txt");
+
+			const writeTool = wrapped.get("write")!;
+			const writeArgs = writeTool.prepareArguments!({ file_path: filePath, contents: "hello\nworld\n" });
+			const writeRes = await writeTool.execute("w1", writeArgs);
+			expect((writeRes.content[0] as { text: string }).text).toBe(`Wrote ${filePath} (2 lines, 12 bytes).`);
+
+			const editTool = wrapped.get("edit")!;
+			const editArgs = editTool.prepareArguments!({
+				file_path: filePath,
+				old_string: "world",
+				new_string: "oppi",
+			});
+			const editRes = await editTool.execute("e1", editArgs);
+			expect((editRes.content[0] as { text: string }).text).toContain("Changed lines (- old, + new):");
+			expect((editRes.content[0] as { text: string }).text).toContain("+2");
+
+			const bashTool = wrapped.get("bash")!;
+			const bashArgs = bashTool.prepareArguments!({ cmd: `cat '${filePath}'`, timeoutSeconds: "10" });
+			const bashRes = await bashTool.execute("b1", bashArgs);
+			expect((bashRes.content[0] as { text: string }).text).toBe("hello\noppi");
+		} finally {
+			if (prevOutputDir === undefined) delete process.env.OPPI_OUTPUT_DIR;
+			else process.env.OPPI_OUTPUT_DIR = prevOutputDir;
+		}
 	});
 
 	it("dispatches before_provider_request through real ExtensionRunner", async () => {

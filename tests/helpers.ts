@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
+import type { ExtensionAPI, ExtensionContext, ToolDefinition } from "@earendil-works/pi-coding-agent";
 import { vi } from "vitest";
 
 export interface TempAgentDir {
@@ -32,6 +32,7 @@ export interface RegisteredMockCommand {
 export interface MockPi {
 	api: ExtensionAPI;
 	commands: Map<string, RegisteredMockCommand>;
+	tools: Map<string, ToolDefinition<any, any>>;
 	hooks: Map<string, Array<(event: any, ctx: any) => any>>;
 	renderers: Map<string, (entry: any, opts: any, theme: any) => any>;
 	entries: Array<{ customType: string; data: unknown }>;
@@ -42,6 +43,7 @@ export interface MockPi {
 
 export function createMockPi(initialTools = ["read", "web_search"]): MockPi {
 	const commands = new Map<string, RegisteredMockCommand>();
+	const tools = new Map<string, ToolDefinition<any, any>>();
 	const hooks = new Map<string, Array<(event: any, ctx: any) => any>>();
 	const renderers = new Map<string, (entry: any, opts: any, theme: any) => any>();
 	const entries: Array<{ customType: string; data: unknown }> = [];
@@ -51,6 +53,9 @@ export function createMockPi(initialTools = ["read", "web_search"]): MockPi {
 	const api = {
 		registerCommand(name: string, def: RegisteredMockCommand) {
 			commands.set(name, def);
+		},
+		registerTool(def: ToolDefinition<any, any>) {
+			tools.set(def.name, def);
 		},
 		registerEntryRenderer(type: string, renderer: (entry: any, opts: any, theme: any) => any) {
 			renderers.set(type, renderer);
@@ -73,6 +78,7 @@ export function createMockPi(initialTools = ["read", "web_search"]): MockPi {
 	return {
 		api,
 		commands,
+		tools,
 		hooks,
 		renderers,
 		entries,

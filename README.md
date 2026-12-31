@@ -19,6 +19,7 @@ A multi-extension Pi package built around the art of being **RICH**:
 | `extensions/grok/index.ts` | `/grok` | xAI `tier` (1x/2x), `usage` quota check, native search/image/code tools |
 | `extensions/gemini/index.ts` | `/gemini` | Google Interactions native `google_search`, `url_context`, `code_execution` |
 | `extensions/minimax/index.ts` | `/minimax` | MiniMax native `web_search` (`minimax` & `minimax-cn`) |
+| `extensions/oppi/index.ts` | *(tools)* | Oppi harness upgrades for `bash`, `read`, `edit`, and `write` |
 
 ## Features
 
@@ -42,6 +43,17 @@ A multi-extension Pi package built around the art of being **RICH**:
 
 ### `/minimax` — Native Search on MiniMax (`minimax`, `minimax-cn` / `anthropic-messages`)
 - `web_search` *(default: `on`)* — native MiniMax server-side web search (`web_search_20250305`); automatically suppresses local `web_search`.
+
+### `oppi` — Harness Upgrades for `bash`, `read`, `edit`, and `write`
+Ports the interactive-safe tool improvements from [`huggingface/oppi`](https://github.com/huggingface/oppi) that upstream Pi has not adopted (without hijacking Pi's system prompt or TUI streaming):
+- **`bash`**:
+  - **Default timeout** (`300s`, configurable via `OPPI_BASH_TIMEOUT`) with actionable timeout messages and `[took X]` notes for slow commands (`>= 30s`).
+  - **Background job survival**: writes stdout/stderr to a log file instead of a pipe (preventing SIGPIPE and blocking), and on timeout stops only foreground processes while keeping most background jobs (`cmd &`, `nohup`, `setsid`) alive, while still streaming throttled live updates to the TUI.
+  - **Progress-bar `\r` collapsing**: keeps only the final rendered text per line to save tokens.
+  - **Head + tail truncation**: keeps 1/3 head + 2/3 tail (default `12000` chars, configurable via `OPPI_MAX_OUTPUT_CHARS`) on line boundaries, saves full output under `OPPI_OUTPUT_DIR` (default `/tmp/oppi-output`), and includes `grep -n` / `sed -n` hints.
+- **`edit`**: returns the changed diff lines (capped at 3,000 chars) directly to the model so it avoids unnecessary re-reads.
+- **`write`**: reports written line and byte counts (`Wrote <path> (N lines, M bytes).`).
+- **Argument aliases & clearer errors** (`bash`, `read`, `edit`, `write`): accepts common cross-harness parameter aliases (`file_path`, `cmd`, `old_string`, `timeoutSeconds`, etc.) and lists all expected parameters when a required argument is missing.
 
 ## Installation
 
@@ -97,7 +109,8 @@ pi-rich/
 │   ├── rich/index.ts          # 24K header & /rich gold rain
 │   ├── grok/                  # /grok command, footer tier, server tools, usage
 │   ├── gemini/index.ts        # /gemini command & Google Interactions tools
-│   └── minimax/index.ts       # /minimax command & MiniMax server tools
+│   ├── minimax/index.ts       # /minimax command & MiniMax server tools
+│   └── oppi/index.ts          # Oppi harness upgrades for bash, read, edit, write
 └── tests/                     # Vitest unit & integration tests
 ```
 
