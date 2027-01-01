@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-- Added `/pi-docs` extension (`extensions/pi-docs/index.ts`): strips Pi's built-in `<docs>` system prompt section when the conversation, `AGENTS.md` (`project_context`), and custom system prompt are unrelated to Pi; keeps native `<docs>` on initial/project matches and prepends `<docs>` to the first matching mid-conversation user turn so KV cache prefixes remain intact across all providers (`auto | on | off`).
+- Added `/pi-docs` extension (`extensions/pi-docs/index.ts`): strips Pi's built-in `<docs>` system prompt section when the conversation, `AGENTS.md` (`project_context`), and custom system prompt are unrelated to Pi; keeps native `<docs>` on initial/project matches, prepends `<docs>` to the first matching mid-conversation user turn so KV cache prefixes remain intact across all providers, and persists the first match (`pi.appendEntry("pi-docs", ...)`) so resumed sessions reuse cache and reconstruct identical context without re-matching (`auto | on | off`).
 
 ## [0.2.0] - 2026-12-31
 

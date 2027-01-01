@@ -1,12 +1,16 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import type { ContextWithSystemEvent, ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 
 type ContextMessage = ContextWithSystemEvent["messages"][number];
+type SystemMsg = Extract<ContextMessage, { role: "system" }>;
+type UserMsg = Extract<ContextMessage, { role: "user" }>;
 
+const ENTRY_TYPE = "pi-docs";
 const MODES = ["auto", "on", "off"] as const;
 type PiDocsMode = (typeof MODES)[number];
+type SessionMatch = { kind: "native" } | { kind: "user"; userOrdinal: number; docs: string };
 
 const MODE_HINTS: Record<PiDocsMode, string> = {
 	auto: "strip Pi docs until conversation mentions Pi",
@@ -17,12 +21,8 @@ const MODE_HINTS: Record<PiDocsMode, string> = {
 const DEFAULT_PREAMBLE =
 	"You are a coding assistant running inside pi, a coding agent harness. Help users inspect files, run commands, and modify code.";
 
-const STRONG_PATTERNS = [
-	/(?:^|[\s`"'(])(?:~\/\.pi\/|\.pi\/|PI_CODING_AGENT_DIR\b)/,
-	/\b(?:pi-coding-agent|pi-tui|pi-ai|pi-package|ExtensionAPI|ExtensionContext|before_agent_start|context_with_system|before_provider_request|registerCommand|registerTool)\b/i,
-	/\bpi\.(?:on|registerCommand|registerTool|sendMessage|sendUserMessage|setActiveTools)\s*\(/,
-];
-
+const STRONG_PATTERN =
+	/(?:^|[\s`"'(])(?:~\/\.pi\/|\.pi\/|PI_CODING_AGENT_DIR\b)|\b(?:pi-coding-agent|pi-tui|pi-ai|pi-package|ExtensionAPI|ExtensionContext|before_agent_start|context_with_system|before_provider_request|registerCommand|registerTool)\b|\bpi\.(?:on|registerCommand|registerTool|sendMessage|sendUserMessage|setActiveTools)\s*\(/i;
 const PI_WORD = /(?:^|[^a-zA-Z0-9_.])pi(?=$|[^a-zA-Z0-9_])/i;
 const PI_TOPIC =
 	/\b(?:extension|extensions|plugin|plugins|theme|themes|skill|skills|tui|sdk|hook|hooks|keybinding|keybindings|slash command|system prompt|codemode|mcp|package|packages|harness|prompt template|custom provider|compaction|rpc|subagent|doc|docs|documentation)\b|(?:扩展|插件|主题|技能|快捷键|系统提示词|提示词|斜杠命令|钩子|文档|配置|框架)/i;
@@ -41,8 +41,7 @@ function loadMode(): PiDocsMode {
 	const path = configPath();
 	if (!existsSync(path)) return "auto";
 	try {
-		const raw = JSON.parse(readFileSync(path, "utf8")) as { mode?: unknown };
-		return parseMode(raw?.mode) ?? "auto";
+		return parseMode((JSON.parse(readFileSync(path, "utf8")) as { mode?: unknown })?.mode) ?? "auto";
 	} catch {
 		return "auto";
 	}
@@ -50,74 +49,87 @@ function loadMode(): PiDocsMode {
 
 function saveMode(mode: PiDocsMode): void {
 	const path = configPath();
-	mkdirSync(join(path, ".."), { recursive: true });
+	mkdirSync(dirname(path), { recursive: true });
 	writeFileSync(path, JSON.stringify({ mode }, null, 2) + "\n");
 }
 
 export function matchesPiDocsIntent(text: string): boolean {
-	if (!text) return false;
-	if (STRONG_PATTERNS.some((pattern) => pattern.test(text))) return true;
-	return PI_WORD.test(text) && PI_TOPIC.test(text);
+	return Boolean(text) && (STRONG_PATTERN.test(text) || (PI_WORD.test(text) && PI_TOPIC.test(text)));
 }
 
-function extractUserText(message: ContextMessage): string {
-	if (message.role !== "user") return "";
+function extractUserText(message: UserMsg): string {
 	if (typeof message.content === "string") return message.content;
-	if (!Array.isArray(message.content)) return "";
-	const parts: string[] = [];
-	for (const block of message.content) {
-		if (block.type === "text" && typeof block.text === "string") parts.push(block.text);
-	}
-	return parts.join("\n");
+	return message.content
+		.filter((block) => block.type === "text")
+		.map((block) => block.text)
+		.join("\n");
 }
 
-function matchesLeadSystemIntent(lead: Extract<ContextMessage, { role: "system" }>): boolean {
-	const sections = lead.sections;
-	const candidates = [
+function matchesLeadSystemIntent(lead: SystemMsg): boolean {
+	const s = lead.sections;
+	return [
 		typeof lead.content === "string" ? lead.content : "",
-		sections?.preamble && sections.preamble !== DEFAULT_PREAMBLE ? sections.preamble : "",
-		sections?.addendum ?? "",
-		sections?.project_context ?? "",
-	];
-	return candidates.some((text) => matchesPiDocsIntent(text));
+		s?.preamble && s.preamble !== DEFAULT_PREAMBLE ? s.preamble : "",
+		s?.addendum ?? "",
+		s?.project_context ?? "",
+	].some(matchesPiDocsIntent);
 }
 
-function prependDocsToUser(message: Extract<ContextMessage, { role: "user" }>, docs: string): ContextMessage {
-	if (typeof message.content === "string") {
-		return { ...message, content: `${docs}\n\n${message.content}` };
+function parseSessionMatch(data: unknown): SessionMatch | null {
+	if (!data || typeof data !== "object" || Array.isArray(data)) return null;
+	const { kind, userOrdinal, docs } = data as Record<string, unknown>;
+	if (kind === "native") return { kind: "native" };
+	if (kind === "user" && typeof userOrdinal === "number" && Number.isInteger(userOrdinal) && userOrdinal > 0 && typeof docs === "string") {
+		return { kind: "user", userOrdinal, docs };
 	}
-	return { ...message, content: [{ type: "text", text: docs }, ...message.content] };
+	return null;
 }
 
-export function transformContextMessages(messages: ContextMessage[], mode: PiDocsMode): ContextMessage[] | undefined {
-	if (mode === "on") return undefined;
-	const lead = messages[0];
-	if (!lead || lead.role !== "system" || !lead.sections || typeof lead.sections.docs !== "string") return undefined;
-
-	const docs = lead.sections.docs;
-	let insertAt = -1;
-
-	if (mode === "auto") {
-		if (matchesLeadSystemIntent(lead)) return undefined;
-		let seenUser = false;
-		for (let i = 1; i < messages.length; i++) {
-			const msg = messages[i];
-			if (msg?.role !== "user") continue;
-			if (matchesPiDocsIntent(extractUserText(msg))) {
-				if (!seenUser) return undefined;
-				insertAt = i;
-				break;
-			}
-			seenUser = true;
+function restoreMatch(ctx?: ExtensionContext): SessionMatch | null {
+	const branch = ctx?.sessionManager?.getBranch?.() ?? [];
+	for (let i = branch.length - 1; i >= 0; i--) {
+		const entry = branch[i]!;
+		if (entry.type === "compaction") return null;
+		if (entry.type === "custom" && entry.customType === ENTRY_TYPE) {
+			const parsed = parseSessionMatch(entry.data);
+			if (parsed) return parsed;
 		}
 	}
+	return null;
+}
 
-	const { docs: _removed, ...rest } = lead.sections;
+function findPiDocsMatch(messages: ContextMessage[], lead: SystemMsg, docs: string): SessionMatch | null {
+	if (matchesLeadSystemIntent(lead)) return { kind: "native" };
+	let userOrdinal = 0;
+	for (let i = 1; i < messages.length; i++) {
+		const msg = messages[i];
+		if (msg?.role !== "user") continue;
+		if (matchesPiDocsIntent(extractUserText(msg))) {
+			return userOrdinal === 0 ? { kind: "native" } : { kind: "user", userOrdinal, docs };
+		}
+		userOrdinal++;
+	}
+	return null;
+}
+
+function applyPiDocsMatch(messages: ContextMessage[], lead: SystemMsg, match: SessionMatch | null): ContextMessage[] | undefined {
+	if (match?.kind === "native") return undefined;
+	const { docs: _removed, ...rest } = lead.sections!;
 	const next = [...messages];
 	next[0] = { ...lead, sections: rest };
-	if (insertAt !== -1) {
-		const target = next[insertAt];
-		if (target?.role === "user") next[insertAt] = prependDocsToUser(target, docs);
+	if (match?.kind === "user") {
+		let seen = 0;
+		for (let i = 1; i < next.length; i++) {
+			const msg = next[i];
+			if (msg?.role !== "user") continue;
+			if (seen++ === match.userOrdinal) {
+				next[i] =
+					typeof msg.content === "string"
+						? { ...msg, content: `${match.docs}\n\n${msg.content}` }
+						: { ...msg, content: [{ type: "text", text: match.docs }, ...msg.content] };
+				break;
+			}
+		}
 	}
 	return next;
 }
@@ -129,10 +141,12 @@ function print(ctx: ExtensionContext, text: string, level: "info" | "warning" = 
 
 export default function piDocsPlugin(pi: ExtensionAPI) {
 	let mode = loadMode();
+	let matched: SessionMatch | null = null;
 
 	const setMode = (ctx: ExtensionContext, next: PiDocsMode): void => {
 		mode = next;
 		saveMode(mode);
+		matched = mode === "auto" ? restoreMatch(ctx) : null;
 		print(ctx, `pi-docs: ${mode}`);
 	};
 
@@ -165,12 +179,27 @@ export default function piDocsPlugin(pi: ExtensionAPI) {
 		},
 	});
 
-	pi.on("session_start", () => {
+	pi.on("session_start", (_event, ctx) => {
 		mode = loadMode();
+		matched = restoreMatch(ctx);
+	});
+	pi.on("session_compact", (_event, ctx) => {
+		matched = restoreMatch(ctx);
+	});
+	pi.on("session_tree", (_event, ctx) => {
+		matched = restoreMatch(ctx);
 	});
 
 	pi.on("context_with_system", (event) => {
-		const messages = transformContextMessages(event.messages, mode);
+		if (mode === "on") return;
+		const lead = event.messages[0];
+		if (!lead || lead.role !== "system" || !lead.sections || typeof lead.sections.docs !== "string") return;
+		if (mode === "off") return { messages: applyPiDocsMatch(event.messages, lead, null)! };
+		if (matched === null) {
+			matched = findPiDocsMatch(event.messages, lead, lead.sections.docs);
+			if (matched !== null) pi.appendEntry(ENTRY_TYPE, matched);
+		}
+		const messages = applyPiDocsMatch(event.messages, lead, matched);
 		return messages ? { messages } : undefined;
 	});
 }

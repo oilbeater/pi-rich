@@ -57,7 +57,7 @@ Ports the interactive-safe tool improvements from [`huggingface/oppi`](https://g
 - **Argument aliases & clearer errors** (`bash`, `read`, `edit`, `write`): accepts common cross-harness parameter aliases (`file_path`, `cmd`, `old_string`, `timeoutSeconds`, etc.) and lists all expected parameters when a required argument is missing.
 
 ### `/pi-docs` — On-Demand Pi Documentation
-- **`auto` *(default)***: strips Pi's built-in `<docs>` system prompt section on non-Pi conversations to save tokens; keeps native `<docs>` when `AGENTS.md` (`project_context`), custom system prompt instructions (`addendum` / custom `preamble`), or the first user turn mention Pi; if Pi topics appear in a later turn, prepends `<docs>` to that first matching user turn without touching the system prompt so KV cache prefixes stay intact across all providers.
+- **`auto` *(default)***: strips Pi's built-in `<docs>` system prompt section on non-Pi conversations to save tokens; keeps native `<docs>` when `AGENTS.md` (`project_context`), custom system prompt instructions (`addendum` / custom `preamble`), or the first user turn mention Pi; if Pi topics appear in a later turn, prepends `<docs>` to that first matching user turn without touching the system prompt so KV cache prefixes stay intact across all providers. The first match (and its exact `<docs>` snapshot) is persisted to the session via `pi.appendEntry("pi-docs", ...)` so resumed sessions reuse KV cache and reconstruct identical context without re-matching.
 - **`on` / `off`**: force native `<docs>` on or always strip it.
 
 ## Installation

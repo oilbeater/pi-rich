@@ -124,11 +124,13 @@ describe("pi-docs extension", () => {
 		const withAddendum = makeSystem(true, {
 			addendum: "<addendum>\nAlways follow Pi extension conventions.\n</addendum>",
 		});
+		pi.emit("session_start", {});
 		expect(pi.emit("context_with_system", { messages: [withAddendum, makeUser("Fix typo")] })).toBeUndefined();
 
 		const withCustomPreamble = makeSystem(true, {
 			preamble: "You are a Pi plugin development specialist.",
 		});
+		pi.emit("session_start", {});
 		expect(
 			pi.emit("context_with_system", { messages: [withCustomPreamble, makeUser("Fix typo")] }),
 		).toBeUndefined();
@@ -136,6 +138,7 @@ describe("pi-docs extension", () => {
 		const withGlobalSkills = makeSystem(true, {
 			skills: "<skills>\n<location>/Users/me/.pi/agent/skills/demo/SKILL.md</location>\n</skills>",
 		});
+		pi.emit("session_start", {});
 		const stripped = pi.emit("context_with_system", { messages: [withGlobalSkills, makeUser("Fix typo")] });
 		expect((stripped.messages[0] as any).sections.docs).toBeUndefined();
 	});
@@ -170,29 +173,68 @@ describe("pi-docs extension", () => {
 		expect(r3.messages.slice(0, 4)).toEqual(r2.messages);
 		expect(r3.messages[4]).toBe(a2);
 		expect(r3.messages[5]).toBe(u3);
+		expect(pi.entries).toEqual([
+			{ customType: "pi-docs", data: { kind: "user", userOrdinal: 1, docs: DOCS_SECTION } },
+		]);
 	});
 
-	it("handles restored history, compaction, and branch rewind statelessly", () => {
+	it("persists match to session entries, restores exact docs on resume, and clears across compaction", () => {
 		const pi = createMockPi();
 		piDocsPlugin(pi.api);
 
+		const savedDocs = "<docs>\nPi docs v1.12.0\n</docs>";
 		const u1 = makeUser("Hello", 2000);
 		const a1 = makeAssistant("Hi", 3000);
 		const u2 = makeUser("How do Pi themes work?", 4000);
-		const restored = pi.emit("context_with_system", { messages: [makeSystem(true), u1, a1, u2] });
-		expect(restored.messages).toHaveLength(4);
-		expect((restored.messages[0] as any).sections.docs).toBeUndefined();
-		expect((restored.messages[3] as any).content).toBe(`${DOCS_SECTION}\n\nHow do Pi themes work?`);
 
+		const resumedCtx = createMockContext({
+			branch: [{ type: "custom", customType: "pi-docs", data: { kind: "user", userOrdinal: 1, docs: savedDocs } }],
+		}).ctx;
+		pi.emit("session_start", {}, resumedCtx);
+
+		const resumed = pi.emit("context_with_system", {
+			messages: [makeSystem(true), u1, a1, makeUser("Unrelated follow-up", 4000)],
+		});
+		expect((resumed.messages[0] as any).sections.docs).toBeUndefined();
+		expect((resumed.messages[3] as any).content).toBe(`${savedDocs}\n\nUnrelated follow-up`);
+		expect(pi.entries).toEqual([]);
+
+		const compactedCtx = createMockContext({
+			branch: [
+				{ type: "custom", customType: "pi-docs", data: { kind: "user", userOrdinal: 1, docs: savedDocs } },
+				{ type: "compaction", summary: "earlier summary" },
+			],
+		}).ctx;
+		pi.emit("session_compact", {}, compactedCtx);
+		const afterCompact = pi.emit("context_with_system", {
+			messages: [makeSystem(true), makeUser("Continue")],
+		});
+		expect((afterCompact.messages[0] as any).sections.docs).toBeUndefined();
+		expect((afterCompact.messages[1] as any).content).toBe("Continue");
+
+		pi.emit("session_tree", {}, createMockContext({ branch: [] }).ctx);
 		const rewound = pi.emit("context_with_system", { messages: [makeSystem(true), u1, a1, makeUser("Continue")] });
-		expect(rewound.messages).toHaveLength(4);
 		expect((rewound.messages[0] as any).sections.docs).toBeUndefined();
 		expect((rewound.messages[3] as any).content).toBe("Continue");
 
-		const switched = pi.emit("context_with_system", {
-			messages: [makeSystem(true), makeUser("Write a Pi TUI component")],
+		const nativeCtx = createMockContext({
+			branch: [{ type: "custom", customType: "pi-docs", data: { kind: "native" } }],
+		}).ctx;
+		pi.emit("session_start", {}, nativeCtx);
+		expect(
+			pi.emit("context_with_system", {
+				messages: [makeSystem(true), makeUser("Completely unrelated")],
+			}),
+		).toBeUndefined();
+
+		pi.emit("session_start", {}, createMockContext({ branch: [] }).ctx);
+		const fresh = pi.emit("context_with_system", {
+			messages: [makeSystem(true), u1, a1, u2],
 		});
-		expect(switched).toBeUndefined();
+		expect((fresh.messages[3] as any).content).toBe(`${DOCS_SECTION}\n\nHow do Pi themes work?`);
+		expect(pi.entries).toEqual([
+			{ customType: "pi-docs", data: { kind: "user", userOrdinal: 1, docs: DOCS_SECTION } },
+		]);
 	});
 
 	it("is a no-op when lead system message has no docs section or when mode is on/off", () => {

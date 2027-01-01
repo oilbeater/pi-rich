@@ -177,18 +177,16 @@ describe("pi runtime integration", () => {
 		expect(otherLines[1]).not.toContain("• priority");
 	});
 
-	it("dispatches context_with_system for pi-docs through real ExtensionRunner", async () => {
+	it("dispatches context_with_system for pi-docs through real ExtensionRunner and persists match", async () => {
 		const loaded = await discoverAndLoadExtensions([resolve("extensions/pi-docs/index.ts")], process.cwd(), temp.dir);
 		expect(loaded.errors).toEqual([]);
 
-		const runner = new ExtensionRunner(
-			loaded.extensions,
-			loaded.runtime,
-			process.cwd(),
-			SessionManager.inMemory(),
-			{} as any,
+		const sessionManager = SessionManager.inMemory();
+		const runner = new ExtensionRunner(loaded.extensions, loaded.runtime, process.cwd(), sessionManager, {} as any);
+		runner.bindCore(
+			{ appendEntry: (type: string, data: unknown) => sessionManager.appendCustomEntry(type, data) } as any,
+			{ getModel: () => undefined } as any,
 		);
-		runner.bindCore({} as any, { getModel: () => undefined } as any);
 
 		const lead = {
 			role: "system" as const,
@@ -207,5 +205,13 @@ describe("pi runtime integration", () => {
 		expect(second).toHaveLength(3);
 		expect((second[0] as any).sections.docs).toBeUndefined();
 		expect((second[2] as any).content).toBe("<docs>\nPi docs\n</docs>\n\nNow help me build a pi extension");
+
+		const persisted = sessionManager.getBranch().filter((e) => e.type === "custom" && e.customType === "pi-docs");
+		expect(persisted).toHaveLength(1);
+		expect((persisted[0] as any).data).toEqual({
+			kind: "user",
+			userOrdinal: 1,
+			docs: "<docs>\nPi docs\n</docs>",
+		});
 	});
 });
