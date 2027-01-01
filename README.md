@@ -20,6 +20,7 @@ A multi-extension Pi package built around the art of being **RICH**:
 | `extensions/gemini/index.ts` | `/gemini` | Google Interactions native `google_search`, `url_context`, `code_execution` |
 | `extensions/minimax/index.ts` | `/minimax` | MiniMax native `web_search` (`minimax` & `minimax-cn`) |
 | `extensions/oppi/index.ts` | *(tools)* | Oppi harness upgrades for `bash`, `read`, `edit`, and `write` |
+| `extensions/pi-docs/index.ts` | `/pi-docs` | Automatically strip Pi `<docs>` prompt section until conversation mentions Pi |
 
 ## Features
 
@@ -54,6 +55,10 @@ Ports the interactive-safe tool improvements from [`huggingface/oppi`](https://g
 - **`edit`**: returns the changed diff lines (capped at 3,000 chars) directly to the model so it avoids unnecessary re-reads.
 - **`write`**: reports written line and byte counts (`Wrote <path> (N lines, M bytes).`).
 - **Argument aliases & clearer errors** (`bash`, `read`, `edit`, `write`): accepts common cross-harness parameter aliases (`file_path`, `cmd`, `old_string`, `timeoutSeconds`, etc.) and lists all expected parameters when a required argument is missing.
+
+### `/pi-docs` — On-Demand Pi Documentation
+- **`auto` *(default)***: strips Pi's built-in `<docs>` system prompt section on non-Pi conversations to save tokens; keeps native `<docs>` when `AGENTS.md` (`project_context`), custom system prompt instructions (`addendum` / custom `preamble`), or the first user turn mention Pi; if Pi topics appear in a later turn, prepends `<docs>` to that first matching user turn without touching the system prompt so KV cache prefixes stay intact across all providers.
+- **`on` / `off`**: force native `<docs>` on or always strip it.
 
 ## Installation
 
@@ -91,6 +96,7 @@ Run `pi` (or `/reload` in an active session):
 /gemini [google_search | url_context | code_execution] [on | off]
 /minimax                                                       # interactive MiniMax menu
 /minimax web_search [on | off]                                 # toggle MiniMax native web_search
+/pi-docs [auto | on | off]                                     # automatic Pi docs prompt injection
 ```
 
 ## Configuration
@@ -100,6 +106,7 @@ Settings persist under `~/.pi/agent/` (or `$PI_CODING_AGENT_DIR`):
 - `grok.json`: `{ "tier": "priority", "web_search": true, "x_search": true, "image": "auto", "code_interpreter": false, "imageDir": "..." }`
 - `gemini.json`: `{ "google_search": true, "url_context": true, "code_execution": false }`
 - `minimax.json`: `{ "web_search": true }`
+- `pi-docs.json`: `{ "mode": "auto" }`
 
 ## Layout & Development
 
@@ -110,7 +117,8 @@ pi-rich/
 │   ├── grok/                  # /grok command, footer tier, server tools, usage
 │   ├── gemini/index.ts        # /gemini command & Google Interactions tools
 │   ├── minimax/index.ts       # /minimax command & MiniMax server tools
-│   └── oppi/index.ts          # Oppi harness upgrades for bash, read, edit, write
+│   ├── oppi/index.ts          # Oppi harness upgrades for bash, read, edit, write
+│   └── pi-docs/index.ts       # /pi-docs on-demand Pi documentation injection
 └── tests/                     # Vitest unit & integration tests
 ```
 

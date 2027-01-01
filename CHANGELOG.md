@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Added `/pi-docs` extension (`extensions/pi-docs/index.ts`): strips Pi's built-in `<docs>` system prompt section when the conversation, `AGENTS.md` (`project_context`), and custom system prompt are unrelated to Pi; keeps native `<docs>` on initial/project matches and prepends `<docs>` to the first matching mid-conversation user turn so KV cache prefixes remain intact across all providers (`auto | on | off`).
+
 ## [0.2.0] - 2026-12-31
 
 - Added `oppi` extension (`extensions/oppi/index.ts`): ports interactive-safe tool improvements from `huggingface/oppi` not yet in upstream Pi — `bash` default timeout (`OPPI_BASH_TIMEOUT`), file-backed output with live TUI updates and foreground-only timeout stop so background jobs survive, `\r` progress-bar collapsing, 1/3 head + 2/3 tail truncation (`OPPI_MAX_OUTPUT_CHARS`, `OPPI_OUTPUT_DIR`) with `grep -n`/`sed -n` hints, `edit` diff feedback to the model, `write` line/byte summary, and cross-harness argument aliases with explicit missing-argument errors across `bash`, `read`, `edit`, and `write`.

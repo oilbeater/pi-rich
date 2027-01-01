@@ -38,7 +38,8 @@
       "./extensions/grok/index.ts",
       "./extensions/gemini/index.ts",
       "./extensions/minimax/index.ts",
-      "./extensions/oppi/index.ts"
+      "./extensions/oppi/index.ts",
+      "./extensions/pi-docs/index.ts"
     ]
   },
   "scripts": {

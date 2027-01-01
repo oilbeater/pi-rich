@@ -32,10 +32,10 @@ describe("pi runtime integration", () => {
 		const loaded = await discoverAndLoadExtensions(paths, process.cwd(), temp.dir);
 
 		expect(loaded.errors).toEqual([]);
-		expect(loaded.extensions).toHaveLength(5);
+		expect(loaded.extensions).toHaveLength(6);
 
 		const commands = loaded.extensions.flatMap((ext) => [...ext.commands.keys()]).sort();
-		expect(commands).toEqual(["gemini", "grok", "minimax", "rich"]);
+		expect(commands).toEqual(["gemini", "grok", "minimax", "pi-docs", "rich"]);
 
 		const tools = loaded.extensions.flatMap((ext) => [...ext.tools.keys()]).sort();
 		expect(tools).toEqual(["bash", "edit", "read", "write"]);
@@ -175,5 +175,37 @@ describe("pi runtime integration", () => {
 		const otherLines = makeFooter(otherModel).render(100);
 		expect(otherLines[1]).toContain("claude-sonnet");
 		expect(otherLines[1]).not.toContain("• priority");
+	});
+
+	it("dispatches context_with_system for pi-docs through real ExtensionRunner", async () => {
+		const loaded = await discoverAndLoadExtensions([resolve("extensions/pi-docs/index.ts")], process.cwd(), temp.dir);
+		expect(loaded.errors).toEqual([]);
+
+		const runner = new ExtensionRunner(
+			loaded.extensions,
+			loaded.runtime,
+			process.cwd(),
+			SessionManager.inMemory(),
+			{} as any,
+		);
+		runner.bindCore({} as any, { getModel: () => undefined } as any);
+
+		const lead = {
+			role: "system" as const,
+			content: "",
+			sections: { preamble: "You are a coding assistant.", docs: "<docs>\nPi docs\n</docs>" },
+			timestamp: 1000,
+		};
+		const first = await runner.emitContext([lead, { role: "user", content: "Fix the CSS layout", timestamp: 2000 }]);
+		expect((first[0] as any).sections.docs).toBeUndefined();
+
+		const second = await runner.emitContext([
+			lead,
+			{ role: "user", content: "Fix the CSS layout", timestamp: 2000 },
+			{ role: "user", content: "Now help me build a pi extension", timestamp: 3000 },
+		]);
+		expect(second).toHaveLength(3);
+		expect((second[0] as any).sections.docs).toBeUndefined();
+		expect((second[2] as any).content).toBe("<docs>\nPi docs\n</docs>\n\nNow help me build a pi extension");
 	});
 });
